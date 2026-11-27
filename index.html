@@ -296,7 +296,7 @@ if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.se
     if($('nextEventHero'))$('nextEventHero').innerHTML=first?`<img src="${first.flyer}" alt="${esc(first.name)} flyer"><div class="body"><div class="red">NEXT EVENT</div><h1>${esc(first.name)}</h1><div class="small"><b>${fmtDate(first.date)}</b> • ${esc(first.location)}</div><div class="small">$${first.entryFee||first.fee} ${first.entryUnit||first.unit}</div></div>`:'<div class="body"><div class="red">NEXT EVENT</div><h2>No upcoming event is currently open for registration.</h2><div class="small">Check the Events section for past events and archived flyers.</div></div>';
     if($('eventCatalog')){const n=new Date(),today=n.getFullYear()+'-'+String(n.getMonth()+1).padStart(2,'0')+'-'+String(n.getDate()).padStart(2,'0');const past=mapped.filter(e=>e.status!=='open'||e.date<today),upcoming=mapped.filter(e=>e.status==='open'&&e.date>=today);const tab=document.querySelector('[data-event-tab].on')?.dataset.eventTab||'upcoming';$('eventCatalog').innerHTML=(tab==='past'?past:upcoming).map(card).join('')||`<div class="notice">${tab==='past'?'No past events yet.':'No upcoming events currently open for registration.'}</div>`;}
     if($('scheduleList'))$('scheduleList').innerHTML=schedule();
-    if($('eventSelect'))$('eventSelect').innerHTML=mapped.filter(e=>e.status==='open'&&e.date>=today).map(e=>`<option value="${e.id}">${fmtShort(e.date)} — ${esc(e.name)}</option>`).join('');
+    if($('eventSelect')){$('eventSelect').innerHTML='<option value="">Select an event</option>'+mapped.filter(e=>e.status==='open'&&e.date>=today).map(e=>`<option value="${e.id}">${fmtShort(e.date)} — ${esc(e.name)}</option>`).join('');$('eventSelect').dispatchEvent(new Event('change'));}
     if($('right'))$('right').innerHTML='<option value="">Select class</option>'+WEIGHTS.map(x=>`<option>${x}</option>`).join('');
     if($('left'))$('left').innerHTML='<option value="">Select class</option>'+WEIGHTS.map(x=>`<option>${x}</option>`).join('');
   }
@@ -379,7 +379,7 @@ if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.se
       if(pricing){
         const fees=e?.entryFees||{};
         if(e?.id==='evt_florida_state_2026'){
-          const rates={Kids:0,Ladies:50,Amateur:40,Pro:50,Masters:50,...fees};
+          const rates={...fees,Kids:0,Ladies:50,Amateur:40,Pro:50,Masters:50};
           pricing.textContent=`FLORIDA STATE CHAMPIONSHIP — ENTRY PER HAND: Kids FREE • Ladies $${Number(rates.Ladies).toFixed(2)} • Amateur $${Number(rates.Amateur).toFixed(2)} • Pro $${Number(rates.Pro).toFixed(2)} • Masters $${Number(rates.Masters).toFixed(2)}. Select Both Arms to automatically calculate twice the per-hand fee.`;
         }else if(String(e?.entryUnit||'').toLowerCase().includes('hand')){
           pricing.textContent=`Entry fee: $${Number(e?.entryFee||0).toFixed(2)} per hand.`;
@@ -403,15 +403,17 @@ if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.se
       const division=category+' — '+(['Amateur','Pro'].includes(category)?wt:'Open Class');
       const arms=armValue==='both'?['Right Arm','Left Arm']:[armValue==='left'?'Left Arm':'Right Arm'];
       const perHand=String(e?.entryUnit||'').toLowerCase().includes('hand');
-      const handFee=Number(e?.entryFees?.[category]??e?.entryFee??0);
-      const total=perHand?handFee*arms.length:Number(e?.entryFee||0);
+      const isFloridaState=e?.id==='evt_florida_state_2026'||String(e?.name||'').trim().toLowerCase()==='florida state championship';
+      const stateRates={Kids:0,Ladies:50,Amateur:40,Pro:50,Masters:50};
+      const handFee=isFloridaState?stateRates[category]:Number(e?.entryFees?.[category]??e?.entryFee??0);
+      const total=perHand?Number(handFee||0)*arms.length:Number(e?.entryFee||0);
       return {n,em,ph,ct,eid,category,wt,armValue,e,division,arms,total};
     }
     function updateSummary(){
       if(!summary)return;
       const x=currentData();
       if(!x.n&&!x.em&&!x.ph&&!x.eid&&!x.category){summary.style.display='none';summary.innerHTML='';return}
-      summary.innerHTML='<h3 style="margin-top:0">REGISTRATION DETAILS</h3><div class="small"><b>Athlete</b><br>'+esc(x.n||'—')+'<br>'+esc(x.em||'—')+'<br>'+esc(x.ph||'—')+(x.ct?'<br>'+esc(x.ct):'')+'<br><br><b>Event</b><br>'+esc(x.e?.name||'—')+(x.e?.date?'<br>'+esc(fmtDate(x.e.date)):'')+(x.e?.location?'<br>'+esc(x.e.location):'')+'<br><br><b>Division</b><br>'+esc(x.division===' — Open Class'?'Open Class':x.division||'—')+'<br><b>Arm</b><br>'+esc(x.arms.join(' + '))+'<br><br><b>Registration Fee</b><br>$'+x.total.toFixed(2)+' '+esc(x.e?.entryUnit||'')+'<br><br><span class="muted">Your registration will be saved as Pending Payment.</span></div>';
+      summary.innerHTML='<h3 style="margin-top:0">REGISTRATION DETAILS</h3><div class="small"><b>Athlete</b><br>'+esc(x.n||'—')+'<br>'+esc(x.em||'—')+'<br>'+esc(x.ph||'—')+(x.ct?'<br>'+esc(x.ct):'')+'<br><br><b>Event</b><br>'+esc(x.e?.name||'—')+(x.e?.date?'<br>'+esc(fmtDate(x.e.date)):'')+(x.e?.location?'<br>'+esc(x.e.location):'')+'<br><br><b>Division</b><br>'+esc(x.division===' — Open Class'?'Open Class':x.division||'—')+'<br><b>Arm</b><br>'+esc(x.arms.join(' + '))+'<br><br><b>AMOUNT DUE</b><br>$'+x.total.toFixed(2)+' '+esc(x.e?.entryUnit||'')+'<br><br><span class="muted">Your registration will be saved as Pending Payment.</span></div>';
       summary.style.display='block';
     }
     eventSelect?.addEventListener('change',()=>{window.__faaEvent=selectedEvent();syncCategory();});

@@ -1,19 +1,17 @@
-ARM WARRIOR - FLORIDA STATE CHAMPIONSHIP PAYMENT FIX
+ARMWARRIOR.COM — FLORIDA STATE CHAMPIONSHIP REGISTRATION FIX
 
-Replace these files in the GitHub repository:
-- index.html
-- admin.html
-- server.js
+Files in this package: index.html, admin.html, server.js, README.txt.
 
-Only index.html and server.js contain changes for this payment correction; admin.html is included unchanged so the package is complete.
+Changes included:
+- Florida State Championship category prices: Kids FREE; Amateur $40 per hand; Masters, Ladies, and Pro $50 per hand.
+- Both hands totals are calculated as two entries and labeled as BOTH HANDS in registration details.
+- Removed the extra pricing note directly underneath the Category selector. Pricing remains visible in the registration details/summary.
+- Corrected category pricing and server-side payment calculation.
+- Existing event records, registrations, results, and persistent data are preserved by the application migration.
 
-Florida State Championship category prices (per hand):
-Kids: $0 (FREE)
-Ladies: $50
-Amateur: $40
-Pro: $50
-Masters: $50
+GitHub deployment:
+1. Replace the four matching files in the repository root with these files.
+2. Commit to the main branch.
+3. Wait for Render to report Live before testing.
 
-Both Arms automatically doubles the per-hand amount. The registration summary labels the total as AMOUNT DUE, and the server independently applies the official Florida State Championship rates when creating the Square payment.
-
-After replacing the files, commit to the Render-connected GitHub branch and wait for Render to deploy. Do not delete or reset the persistent data directory/database.
+IMPORTANT: Do not delete, reset, or reformat the Render persistent disk or its data directory.

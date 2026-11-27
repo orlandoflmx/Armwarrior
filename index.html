@@ -272,7 +272,7 @@ if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.se
   const EVENTS=[
     {id:'evt_garage_grinder_2',name:'Garage Grinder Classic 2',date:'2026-10-17',location:'Eclipse Tattoo, Davenport, FL',address:'2210 South Blvd W, Davenport, FL 33837',fee:40,unit:'per hand',start:'',doors:'',flyer:'flyer-garage-grinder.jpg',desc:'Classic arm wrestling tournament at Eclipse Tattoo.',prizes:['1st Place','2nd Place','3rd Place']},
     {id:'evt_lucky_u_motorcycle_pull',name:'Lucky U Cycles Motorcycle Pull',date:'2026-11-14',location:'Lucky U Cycles, Fort Myers, FL',address:'4607 Fowler St, Fort Myers, FL 33907',fee:40,unit:'per class',start:'12:00 PM',doors:'',flyer:'flyer-lucky-u.jpg',desc:'Every class winner gets a key. One winner takes home a motorcycle.',prizes:['All winners get a key','One winner takes home a motorcycle']},
-    {id:'evt_florida_state_2026',name:'Florida State Championship',date:'2026-12-05',location:'Mudville Grill, Jacksonville, FL',address:'3105 Beach Blvd, Jacksonville, FL 32207',fee:40,entryFee:40,entryFees:{Amateur:40,Pro:50},unit:'per hand',entryUnit:'per hand',start:'12:00 PM',startTime:'12:00 PM',doors:'11:00 AM',doorsTime:'11:00 AM',flyer:'flyer-state-championship.jpg',desc:'FAA sanctioned Florida State Championship. Amateur entry is $40 per hand. Pro entry is $50 per hand. Trophies and bragging rights.',description:'FAA sanctioned Florida State Championship. Amateur entry is $40 per hand. Pro entry is $50 per hand. Trophies and bragging rights.',prizes:['1st Place','2nd Place','3rd Place']}
+    {id:'evt_florida_state_2026',name:'Florida State Championship',date:'2026-12-05',location:'Mudville Grill, Jacksonville, FL',address:'3105 Beach Blvd, Jacksonville, FL 32207',fee:40,entryFee:40,entryFees:{Kids:0,Ladies:50,Amateur:40,Pro:50,Masters:50},unit:'per hand',entryUnit:'per hand',start:'12:00 PM',startTime:'12:00 PM',doors:'11:00 AM',doorsTime:'11:00 AM',flyer:'flyer-state-championship.jpg',desc:'FAA sanctioned Florida State Championship. Kids compete free. Amateur entry is $40 per hand. Ladies, Masters, and Pro entry are $50 per hand. Trophies and bragging rights.',description:'FAA sanctioned Florida State Championship. Kids compete free. Amateur entry is $40 per hand. Ladies, Masters, and Pro entry are $50 per hand. Trophies and bragging rights.',prizes:['1st Place','2nd Place','3rd Place']}
   ];
   const WEIGHTS=['154 lbs','176 lbs','198 lbs','220 lbs','242 lbs','243+ lbs'];
   const CATS=['Kids','Ladies','Amateur','Pro','Masters'];
@@ -378,8 +378,9 @@ if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.se
       const pricing=$('entryPricingNote');
       if(pricing){
         const fees=e?.entryFees||{};
-        if(e?.id==='evt_florida_state_2026'||(fees.Amateur!==undefined&&fees.Pro!==undefined)){
-          pricing.textContent=`Entry per hand: Amateur $${Number(fees.Amateur??40).toFixed(2)} • Pro $${Number(fees.Pro??50).toFixed(2)}. Both hands are charged for two entries.`;
+        if(e?.id==='evt_florida_state_2026'){
+          const rates={Kids:0,Ladies:50,Amateur:40,Pro:50,Masters:50,...fees};
+          pricing.textContent=`FLORIDA STATE CHAMPIONSHIP — ENTRY PER HAND: Kids FREE • Ladies $${Number(rates.Ladies).toFixed(2)} • Amateur $${Number(rates.Amateur).toFixed(2)} • Pro $${Number(rates.Pro).toFixed(2)} • Masters $${Number(rates.Masters).toFixed(2)}. Select Both Arms to automatically calculate twice the per-hand fee.`;
         }else if(String(e?.entryUnit||'').toLowerCase().includes('hand')){
           pricing.textContent=`Entry fee: $${Number(e?.entryFee||0).toFixed(2)} per hand.`;
         }else{

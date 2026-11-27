@@ -89,7 +89,7 @@ label{display:block;color:#aaa;font-size:9px;font-weight:900;margin-top:10px}
 <label>PHONE *</label><input id="phone" type="tel" autocomplete="tel" maxlength="30" placeholder="(904) 555-1234">
 <label>CITY / HOMETOWN</label><input id="city" autocomplete="address-level2" maxlength="60" placeholder="Jacksonville">
 <label>EVENT *</label><select id="eventSelect"><option value="">Loading events…</option></select>
-<label>CATEGORY *</label><select id="category"><option value="">Select category</option></select>
+<label>CATEGORY *</label><select id="category"><option value="">Select category</option></select><div id="entryPricingNote" class="small" style="margin-top:6px"></div>
 <div id="weightWrap"><label>WEIGHT CLASS *</label><select id="weight"><option value="">Select weight class</option></select></div>
 <label>ARM *</label><select id="arm"><option value="right">Right Arm</option><option value="left">Left Arm</option><option value="both">Both Arms</option></select>
 <div id="registrationSummary" class="card" style="display:none;margin-top:12px"></div>
@@ -272,7 +272,7 @@ if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.se
   const EVENTS=[
     {id:'evt_garage_grinder_2',name:'Garage Grinder Classic 2',date:'2026-10-17',location:'Eclipse Tattoo, Davenport, FL',address:'2210 South Blvd W, Davenport, FL 33837',fee:40,unit:'per hand',start:'',doors:'',flyer:'flyer-garage-grinder.jpg',desc:'Classic arm wrestling tournament at Eclipse Tattoo.',prizes:['1st Place','2nd Place','3rd Place']},
     {id:'evt_lucky_u_motorcycle_pull',name:'Lucky U Cycles Motorcycle Pull',date:'2026-11-14',location:'Lucky U Cycles, Fort Myers, FL',address:'4607 Fowler St, Fort Myers, FL 33907',fee:40,unit:'per class',start:'12:00 PM',doors:'',flyer:'flyer-lucky-u.jpg',desc:'Every class winner gets a key. One winner takes home a motorcycle.',prizes:['All winners get a key','One winner takes home a motorcycle']},
-    {id:'evt_florida_state_2026',name:'Florida State Championship',date:'2026-12-05',location:'Mudville Grill, Jacksonville, FL',address:'3105 Beach Blvd, Jacksonville, FL 32207',fee:40,unit:'per hand',start:'12:00 PM',doors:'11:00 AM',flyer:'flyer-state-championship.jpg',desc:'FAA sanctioned Florida State Championship. Trophies and bragging rights.',prizes:['1st Place','2nd Place','3rd Place']}
+    {id:'evt_florida_state_2026',name:'Florida State Championship',date:'2026-12-05',location:'Mudville Grill, Jacksonville, FL',address:'3105 Beach Blvd, Jacksonville, FL 32207',fee:40,entryFee:40,entryFees:{Amateur:40,Pro:50},unit:'per hand',entryUnit:'per hand',start:'12:00 PM',startTime:'12:00 PM',doors:'11:00 AM',doorsTime:'11:00 AM',flyer:'flyer-state-championship.jpg',desc:'FAA sanctioned Florida State Championship. Amateur entry is $40 per hand. Pro entry is $50 per hand. Trophies and bragging rights.',description:'FAA sanctioned Florida State Championship. Amateur entry is $40 per hand. Pro entry is $50 per hand. Trophies and bragging rights.',prizes:['1st Place','2nd Place','3rd Place']}
   ];
   const WEIGHTS=['154 lbs','176 lbs','198 lbs','220 lbs','242 lbs','243+ lbs'];
   const CATS=['Kids','Ladies','Amateur','Pro','Masters'];
@@ -375,6 +375,17 @@ if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.se
       if(!cat)return;
       const cats=Array.isArray(e?.categories)&&e.categories.length?e.categories:CATS;
       cat.innerHTML='<option value="">Select category</option>'+cats.map(x=>`<option>${esc(x)}</option>`).join('');
+      const pricing=$('entryPricingNote');
+      if(pricing){
+        const fees=e?.entryFees||{};
+        if(e?.id==='evt_florida_state_2026'||(fees.Amateur!==undefined&&fees.Pro!==undefined)){
+          pricing.textContent=`Entry per hand: Amateur $${Number(fees.Amateur??40).toFixed(2)} • Pro $${Number(fees.Pro??50).toFixed(2)}. Both hands are charged for two entries.`;
+        }else if(String(e?.entryUnit||'').toLowerCase().includes('hand')){
+          pricing.textContent=`Entry fee: $${Number(e?.entryFee||0).toFixed(2)} per hand.`;
+        }else{
+          pricing.textContent=e?`Entry fee: $${Number(e.entryFee||0).toFixed(2)} per entry.`:'';
+        }
+      }
       syncWeight();updateSummary();
     }
     function syncWeight(){
@@ -390,7 +401,9 @@ if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.se
       const n=$('name')?.value.trim(),em=$('email')?.value.trim().toLowerCase(),ph=$('phone')?.value.trim(),ct=$('city')?.value.trim(),eid=eventSelect?.value,category=cat?.value,wt=weight?.value,armValue=arm?.value||'right',e=selectedEvent();
       const division=category+' — '+(['Amateur','Pro'].includes(category)?wt:'Open Class');
       const arms=armValue==='both'?['Right Arm','Left Arm']:[armValue==='left'?'Left Arm':'Right Arm'];
-      const total=(String(e?.entryUnit||'').toLowerCase().includes('hand')?Number(e?.entryFee||0)*arms.length:Number(e?.entryFee||0));
+      const perHand=String(e?.entryUnit||'').toLowerCase().includes('hand');
+      const handFee=Number(e?.entryFees?.[category]??e?.entryFee??0);
+      const total=perHand?handFee*arms.length:Number(e?.entryFee||0);
       return {n,em,ph,ct,eid,category,wt,armValue,e,division,arms,total};
     }
     function updateSummary(){
@@ -447,8 +460,8 @@ if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.se
     if(id==='champions')cleanChampions();
     if(id==='home')cleanHome();
     if(id==='photos'&&$('photos')){const box=$('photos');box.innerHTML='<h1>PHOTOS</h1><div class="small" style="margin-bottom:12px">Loading official FAA photos…</div>';fetch('/api/public/photos',{cache:'no-store'}).then(r=>r.json()).then(d=>{const a=d.photos||[];box.innerHTML='<h1>PHOTOS</h1><div class="small" style="margin-bottom:12px">Official photos uploaded by Florida Armwrestling.</div><div class="launch-photo-grid">'+(a.length?a.map(x=>`<div><img src="${x.photo}" alt="${esc(x.title||'FAA photo')}"><span>${esc(x.title||'FAA photo')}${x.caption?' • '+esc(x.caption):''}</span></div>`).join(''):'<div class="notice">Official photos will appear here once they are uploaded in Admin.</div>')+'</div>'}).catch(()=>{box.innerHTML='<h1>PHOTOS</h1><div class="notice">Unable to load official photos right now. Please refresh.</div>'})}
-    if(id==='schedule'&&$('scheduleList'))$('scheduleList').innerHTML=schedule();
-    if(id==='events'&&$('eventCatalog'))$('eventCatalog').innerHTML=EVENTS.map(card).join('');
+    if(id==='schedule'&&$('scheduleList'))refreshPublic();
+    if(id==='events'&&$('eventCatalog'))refreshPublic();
     if(id==='register'&&window.__faaEvent&&$('eventSelect'))$('eventSelect').value=window.__faaEvent.id;
     if(id==='register'&&$('next')){$('next').disabled=false;$('next').textContent='SUBMIT →'}
     window.scrollTo(0,0);

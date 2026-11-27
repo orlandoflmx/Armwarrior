@@ -21,7 +21,7 @@ const COMMON={
 const SEEDED_EVENTS=[
  {id:'evt_garage_grinder_2',name:'Garage Grinder Classic 2',date:'2026-10-17',location:'Eclipse Tattoo, Davenport, FL',address:'2210 South Blvd W, Davenport, FL 33837',status:'open',entryFee:40,entryUnit:'per hand',startTime:'',doorsTime:'',divisions:COMMON.weightClasses, categories:COMMON.categories, weightClasses:COMMON.weightClasses, prizes:['1st Place','2nd Place','3rd Place'],description:'Classic arm wrestling tournament at Eclipse Tattoo.'},
  {id:'evt_lucky_u_motorcycle_pull',name:'Lucky U Cycles Motorcycle Pull',date:'2026-11-14',location:'Lucky U Cycles, Fort Myers, FL',address:'4607 Fowler St, Fort Myers, FL 33907',status:'open',entryFee:40,entryUnit:'per class',startTime:'12:00 PM',doorsTime:'',divisions:COMMON.weightClasses, categories:COMMON.categories, weightClasses:COMMON.weightClasses, prizes:['All winners receive a key','One winner takes home a motorcycle'],description:'Motorcycle Pull presented by Lucky U Cycles. Every class winner receives a key; one winner takes home a motorcycle.'},
- {id:'evt_florida_state_2026',name:'Florida State Championship',date:'2026-12-05',location:'Mudville Grill, Jacksonville, FL',address:'3105 Beach Blvd, Jacksonville, FL 32207',status:'open',entryFee:40,entryUnit:'per hand',startTime:'12:00 PM',doorsTime:'11:00 AM',divisions:COMMON.weightClasses, categories:COMMON.categories, weightClasses:COMMON.weightClasses, prizes:['1st Place','2nd Place','3rd Place'],description:'FAA sanctioned Florida State Championship. Trophies and bragging rights.'}
+ {id:'evt_florida_state_2026',name:'Florida State Championship',date:'2026-12-05',location:'Mudville Grill, Jacksonville, FL',address:'3105 Beach Blvd, Jacksonville, FL 32207',status:'open',entryFee:40,entryFees:{Amateur:40,Pro:50},entryUnit:'per hand',startTime:'12:00 PM',doorsTime:'11:00 AM',divisions:COMMON.weightClasses, categories:COMMON.categories, weightClasses:COMMON.weightClasses, prizes:['1st Place','2nd Place','3rd Place'],description:'FAA sanctioned Florida State Championship. Amateur entry is $40 per hand. Pro entry is $50 per hand. Trophies and bragging rights.'}
 ];
 
 function freshDb(){return{events:SEEDED_EVENTS,users:[],registrations:[],results:[],sessions:[],athleteProfiles:[],champions:[],photos:[]}}
@@ -35,6 +35,10 @@ function migrate(d){
   // Seed defaults only when absent. Existing event records are user data: preserve
   // status, edits, flyers, and all links to registrations/results across restarts.
   if(!old)d.events.push({...seed});
+  else if(seed.id==='evt_florida_state_2026'&&(!old.entryFees||old.entryFees.Amateur===undefined||old.entryFees.Pro===undefined)){
+   old.entryFees={...(old.entryFees||{}),Amateur:old.entryFees?.Amateur??40,Pro:old.entryFees?.Pro??50};
+   if(!String(old.description||'').includes('Amateur entry is $40 per hand'))old.description=[String(old.description||'').trim(),'Amateur entry is $40 per hand. Pro entry is $50 per hand.'].filter(Boolean).join(' ');
+  }
  }
  // Keep all existing event records, including historical events. Never prune event
  // history here: registrations and results may still refer to those event IDs.
@@ -155,7 +159,7 @@ async function api(q,r,p){
    if((category==='Amateur'||category==='Pro')&&arms.some(x=>!e.weightClasses.includes(x[1])))return send(r,400,{error:'Amateur and Pro require a valid weight class'});
    const duplicate=arms.find(x=>d.registrations.some(r=>r.eventId===e.id&&r.athleteEmail===email&&r.arm===x[0]&&r.division===((category==='Amateur'||category==='Pro')?x[1]:category)&&r.status!=='cancelled'));
    if(duplicate)return send(r,409,{error:`This email is already registered for the ${duplicate[0]==='right'?'right':'left'} arm in this division for this event.`});
-   const groupId=id('grp'),perHand=String(e.entryUnit||'').toLowerCase().includes('hand'),totalAmount=perHand?Number(e.entryFee||0)*arms.length:Number(e.entryFee||0);
+   const groupId=id('grp'),perHand=String(e.entryUnit||'').toLowerCase().includes('hand'),perHandFee=Number(e.entryFees?.[category]??e.entryFee??0),totalAmount=perHand?perHandFee*arms.length:Number(e.entryFee||0);
    let paymentStatus='pending_payment',squarePaymentId='';
    if(b.squareSourceId){
     const token=String(process.env.SQUARE_ACCESS_TOKEN||'').trim(),locationId=String(process.env.SQUARE_LOCATION_ID||'').trim();
@@ -168,7 +172,7 @@ async function api(q,r,p){
     if(!sr.ok)return send(r,400,{error:sd?.errors?.[0]?.detail||'Square payment could not be completed. No registration was saved.'});
     paymentStatus='paid';squarePaymentId=sd.payment?.id||'';
    }
-   const regs=arms.map((x,i)=>({id:id('reg'),groupId,userId:null,eventId:e.id,arm:x[0],division:(category==='Amateur'||category==='Pro')?x[1]:category,category,athleteName:name,athleteEmail:email,phone,city,status:paymentStatus==='paid'?'paid':'pending_payment',squarePaymentId,amount:perHand?Number(e.entryFee||0):(i===0?totalAmount:0),totalAmount,createdAt:new Date().toISOString()}));
+   const regs=arms.map((x,i)=>({id:id('reg'),groupId,userId:null,eventId:e.id,arm:x[0],division:(category==='Amateur'||category==='Pro')?x[1]:category,category,athleteName:name,athleteEmail:email,phone,city,status:paymentStatus==='paid'?'paid':'pending_payment',squarePaymentId,amount:perHand?perHandFee:(i===0?totalAmount:0),totalAmount,createdAt:new Date().toISOString()}));
    d.registrations.push(...regs);write(d);return send(r,201,{registrations:regs,totalAmount,paymentStatus,squarePaymentId});
   }
   if(q.method==='POST'&&p==='/api/registrations'){
@@ -187,7 +191,7 @@ async function api(q,r,p){
    if(!/^\d{4}-\d{2}-\d{2}$/.test(date))return send(r,400,{error:'Please choose a valid event date.'});
    const flyer=String(b.flyer||'');
    if(flyer && (!/^data:image\/(jpeg|jpg|png|webp);base64,/i.test(flyer)||flyer.length>1200000))return send(r,400,{error:'Please upload an event flyer under 1 MB.'});
-   const e={id:id('evt'),flyer,name,date,location:String(b.location||'Florida').trim(),address:String(b.address||'').trim(),status:b.status==='closed'?'closed':'open',entryFee:Number.isFinite(Number(b.entryFee))?Number(b.entryFee):0,entryUnit:b.entryUnit==='per hand'?'per hand':'per class',startTime:String(b.startTime||'').trim(),doorsTime:String(b.doorsTime||'').trim(),divisions:Array.isArray(b.divisions)&&b.divisions.length?b.divisions:['154 lbs','176 lbs','198 lbs','220 lbs','242 lbs','243+ lbs'],categories:Array.isArray(b.categories)&&b.categories.length?b.categories:COMMON.categories,weightClasses:Array.isArray(b.weightClasses)&&b.weightClasses.length?b.weightClasses:COMMON.weightClasses,prizes:Array.isArray(b.prizes)?b.prizes:[],description:String(b.description||'').trim(),createdAt:new Date().toISOString()};
+   const e={id:id('evt'),flyer,name,date,location:String(b.location||'Florida').trim(),address:String(b.address||'').trim(),status:b.status==='closed'?'closed':'open',entryFee:Number.isFinite(Number(b.entryFee))?Number(b.entryFee):0,entryFees:b.entryFees&&typeof b.entryFees==='object'&&!Array.isArray(b.entryFees)?Object.fromEntries(Object.entries(b.entryFees).filter(([,v])=>Number.isFinite(Number(v))&&Number(v)>=0).map(([k,v])=>[k,Number(v)])):undefined,entryUnit:b.entryUnit==='per hand'?'per hand':'per class',startTime:String(b.startTime||'').trim(),doorsTime:String(b.doorsTime||'').trim(),divisions:Array.isArray(b.divisions)&&b.divisions.length?b.divisions:['154 lbs','176 lbs','198 lbs','220 lbs','242 lbs','243+ lbs'],categories:Array.isArray(b.categories)&&b.categories.length?b.categories:COMMON.categories,weightClasses:Array.isArray(b.weightClasses)&&b.weightClasses.length?b.weightClasses:COMMON.weightClasses,prizes:Array.isArray(b.prizes)?b.prizes:[],description:String(b.description||'').trim(),createdAt:new Date().toISOString()};
    d.events.push(e);
    d.events.sort((a,b)=>String(a.date||'').localeCompare(String(b.date||''))||String(a.startTime||'').localeCompare(String(b.startTime||''))||String(a.createdAt||'').localeCompare(String(b.createdAt||'')));
    write(d);
@@ -210,6 +214,7 @@ async function api(q,r,p){
    if(!e.name||!e.date||!e.location)return send(r,400,{error:'Event name, date, and venue/location are required.'});
    if(!/^\d{4}-\d{2}-\d{2}$/.test(e.date))return send(r,400,{error:'Please choose a valid event date.'});
    if(b.entryFee!==undefined)e.entryFee=Number.isFinite(Number(b.entryFee))?Number(b.entryFee):0;
+   if(b.entryFees&&typeof b.entryFees==='object'&&!Array.isArray(b.entryFees)){e.entryFees={};for(const [k,v] of Object.entries(b.entryFees)){const amount=Number(v);if(Number.isFinite(amount)&&amount>=0)e.entryFees[k]=amount;}}
    for(const k of ['divisions','categories','weightClasses','prizes'])if(Array.isArray(b[k]))e[k]=b[k];
    if(b.flyer!==undefined){const flyer=String(b.flyer||'');if(flyer && (!/^data:image\/(jpeg|jpg|png|webp);base64,/i.test(flyer)||flyer.length>1200000))return send(r,400,{error:'Please upload an event flyer under 1 MB.'});e.flyer=flyer}
    d.events.sort((a,b)=>String(a.date||'').localeCompare(String(b.date||''))||String(a.startTime||'').localeCompare(String(b.startTime||''))||String(a.createdAt||'').localeCompare(String(b.createdAt||'')));

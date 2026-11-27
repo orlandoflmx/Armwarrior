@@ -32,12 +32,12 @@ function migrate(d){
  d.events=Array.isArray(d.events)?d.events:[];d.users=Array.isArray(d.users)?d.users:[];d.registrations=Array.isArray(d.registrations)?d.registrations:[];d.results=Array.isArray(d.results)?d.results:[];d.sessions=Array.isArray(d.sessions)?d.sessions:[];d.athleteProfiles=Array.isArray(d.athleteProfiles)?d.athleteProfiles:[];d.champions=Array.isArray(d.champions)?d.champions:[];d.photos=Array.isArray(d.photos)?d.photos:[];
  for(const seed of SEEDED_EVENTS){
   const old=d.events.find(e=>e.id===seed.id);
-  if(!old)d.events.push(seed);
-  else Object.assign(old,seed);
+  // Seed defaults only when absent. Existing event records are user data: preserve
+  // status, edits, flyers, and all links to registrations/results across restarts.
+  if(!old)d.events.push({...seed});
  }
- // Replace the old demo event with the real current 2026 schedule if it is still present and unused.
- const demoIds=new Set(['evt_showdown']);
- d.events=d.events.filter(e=>!demoIds.has(e.id)||d.registrations.some(r=>r.eventId===e.id));
+ // Keep all existing event records, including historical events. Never prune event
+ // history here: registrations and results may still refer to those event IDs.
  if(process.env.ADMIN_EMAIL){const ae=process.env.ADMIN_EMAIL.trim().toLowerCase();for(const u of d.users){if(u.email===ae)u.role='admin'}}
  return d;
 }
@@ -205,7 +205,8 @@ async function api(q,r,p){
   }
   if(q.method==='PATCH'&&p.startsWith('/api/admin/events/')){
    if(!admin(q,d))return send(r,403,{error:'Admin access required'});const eid=p.split('/').pop(),e=d.events.find(x=>x.id===eid);if(!e)return send(r,404,{error:'Event not found'});const b=await body(q);
-   for(const k of ['name','date','location','address','status','entryUnit','startTime','doorsTime','description'])if(b[k]!==undefined)e[k]=String(b[k]??'').trim();
+   for(const k of ['name','date','location','address','entryUnit','startTime','doorsTime','description'])if(b[k]!==undefined)e[k]=String(b[k]??'').trim();
+   if(b.status!==undefined){const status=String(b.status).trim().toLowerCase();if(!['open','closed'].includes(status))return send(r,400,{error:'Event status must be open or closed.'});e.status=status;}
    if(!e.name||!e.date||!e.location)return send(r,400,{error:'Event name, date, and venue/location are required.'});
    if(!/^\d{4}-\d{2}-\d{2}$/.test(e.date))return send(r,400,{error:'Please choose a valid event date.'});
    if(b.entryFee!==undefined)e.entryFee=Number.isFinite(Number(b.entryFee))?Number(b.entryFee):0;

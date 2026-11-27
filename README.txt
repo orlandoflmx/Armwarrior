@@ -1,42 +1,14 @@
-ArmWarrior.com — Registration Close Fix
-=========================================
+ARM WARRIOR EVENT MANAGEMENT FIX
 
-Confirmed root cause
---------------------
-Every API request runs `migrate(d)`. Its seeded-event loop used
-`Object.assign(old, seed)`. Because the seed records have `status: 'open'`,
-that overwrote an administrator's `status: 'closed'` on the next request.
-The admin button could save "closed", but the following dashboard reload
-changed it back to "open".
+Replace these three files in the existing application: index.html, admin.html, server.js. Keep your existing package.json, data directory, images, service-worker.js, and other script/assets unchanged.
 
-Patch included
---------------
-`registration-close-fix.patch` changes migration so seed defaults are copied
-only into fields that are missing (undefined/null). Existing values, including
-event status, dates, flyers, registrations and results, are preserved.
+IMPORTANT DATA SAFETY
+- This update does not delete registrations or results.
+- Server migration now adds only missing seeded events; it no longer overwrites existing event records or prunes historical event records.
+- Close Registration changes only the event status.
+- Do not use DELETE EVENT for an event with registrations/results; the existing delete route removes linked records.
+- Do not delete or replace the Render persistent disk/database.
 
-Apply
------
-1. Back up the repository first.
-2. From the repository root, run: `git apply registration-close-fix.patch`
-   Or edit the `for(const seed of SEEDED_EVENTS){` loop in `server.js` to
-   match the patch.
-3. Commit the `server.js` change to `main` and deploy using your normal workflow.
-4. Do not delete or recreate events, and do not modify the live database manually.
+Deploy manually through your normal GitHub workflow. Render will deploy from GitHub as currently configured. No database reset or migration command is required.
 
-Verify after deployment
------------------------
-- Click CLOSE REGISTRATION for an event.
-- Reload Admin; the status should stay `closed`.
-- Attempt a new registration; the server should reject it with
-  "Registration is closed for this event".
-- Reopen registration and reload; status should stay `open`.
-- Confirm existing registrations/results are still present.
-
-Scope
------
-This fixes the actual cause of the close action reverting. The public Events
-page currently renders one catalog rather than separate Upcoming and Past
-sections; that display change is not included in this minimal server-side fix.
-
-No files were committed. No deployment or live-site data was changed.
+Changes: close/open status persists; upcoming homepage feature selects the next open future event; public Events screen separates upcoming and past/closed events; schedule and registration selector show only open future events; admin Edit Event now exposes status, weight classes, categories, prizes/notes, description, flyer, fees, date, venue and times.
